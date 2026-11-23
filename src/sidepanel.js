@@ -8,8 +8,24 @@
 import './sidepanel.css';
 import { MESSAGE, MUTATION } from './shared/messages.js';
 import { localizeDocument, t } from './shared/i18n.js';
-import { deletePdfOutput, readPdfOutput } from './shared/storage.js';
-import { readImagePreset, writeImagePreset } from './shared/settings.js';
+import {
+  deleteAutoSaveDirectory,
+  deletePdfOutput,
+  readAutoSaveDirectory,
+  readPdfOutput,
+  writeAutoSaveDirectory,
+} from './shared/storage.js';
+import {
+  readImagePreset,
+  readAutoSearchSelector,
+  readKeepPagesOnNavigation,
+  MAX_AUTO_SEARCH_DELAY_MS,
+  writeAutoSearchSelectorEnabled,
+  writeAutoSearchDelayMs,
+  writeLastSearchSelector,
+  writeImagePreset,
+  writeKeepPagesOnNavigation,
+} from './shared/settings.js';
 
 const THUMBNAIL_WIDTH = 132;
 const THUMBNAIL_HEIGHT = 86;
@@ -25,6 +41,22 @@ const dom = {
   pageCount: /** @type {HTMLElement} */ (document.getElementById('page-count')),
   status: /** @type {HTMLElement} */ (document.getElementById('status')),
   qualitySelect: /** @type {HTMLSelectElement} */ (document.getElementById('quality-select')),
+  keepPagesCheckbox: /** @type {HTMLInputElement} */ (
+    document.getElementById('keep-pages-checkbox')
+  ),
+  autoSearchSelectorCheckbox: /** @type {HTMLInputElement} */ (
+    document.getElementById('auto-search-selector-checkbox')
+  ),
+  autoSearchDelayInput: /** @type {HTMLInputElement} */ (
+    document.getElementById('auto-search-delay')
+  ),
+  chooseFolderButton: /** @type {HTMLButtonElement} */ (
+    document.getElementById('choose-folder-button')
+  ),
+  clearFolderButton: /** @type {HTMLButtonElement} */ (
+    document.getElementById('clear-folder-button')
+  ),
+  folderName: /** @type {HTMLElement} */ (document.getElementById('folder-name')),
   progress: /** @type {HTMLElement} */ (document.getElementById('progress')),
   progressFill: /** @type {HTMLElement} */ (document.getElementById('progress-fill')),
 };
@@ -142,6 +174,61 @@ function pruneThumbnailCache() {
   }
 }
 
+/** Abre o seletor e guarda a pasta com permissão de gravação. */
+async function chooseAutoSaveFolder() {
+  if (typeof window.showDirectoryPicker !== 'function') {
+    showStatus(t('folderPickerFallback'));
+    return;
+  }
+
+  try {
+    const directory = await window.showDirectoryPicker({ mode: 'readwrite' });
+    const permission = await directory.requestPermission({ mode: 'readwrite' });
+    if (permission !== 'granted') throw new Error(t('errAutoSavePermission'));
+    await writeAutoSaveDirectory(directory);
+    await updateAutoSaveFolderName();
+    showStatus('');
+  } catch (error) {
+    if (error.name !== 'AbortError') showStatus(error.message, true);
+  }
+}
+
+/** Atualiza o nome da pasta escolhida no painel. */
+async function updateAutoSaveFolderName() {
+  const supportsFolderPicker = typeof window.showDirectoryPicker === 'function';
+  dom.chooseFolderButton.disabled = !supportsFolderPicker;
+  if (!supportsFolderPicker) {
+    dom.folderName.textContent = t('folderPickerFallback');
+    dom.clearFolderButton.hidden = true;
+    return;
+  }
+
+  const directory = await readAutoSaveDirectory();
+  dom.folderName.textContent = directory?.name || t('noFolderSelected');
+  dom.clearFolderButton.hidden = !directory;
+}
+
+/**
+ * Gera um nome que não substitui um PDF já existente na pasta selecionada.
+ *
+ * @param {FileSystemDirectoryHandle} directory
+ * @param {string} filename
+ * @returns {Promise<string>}
+ */
+async function availablePdfFilename(directory, filename) {
+  const base = filename.replace(/\.pdf$/i, '') || 'documento';
+  for (let suffix = 0; suffix < 10000; suffix += 1) {
+    const candidate = `${base}${suffix ? ` (${suffix})` : ''}.pdf`;
+    try {
+      await directory.getFileHandle(candidate);
+    } catch (error) {
+      if (error.name === 'NotFoundError') return candidate;
+      throw error;
+    }
+  }
+  throw new Error(t('errAutoSaveNameExhausted'));
+}
+
 /**
  * @param {string} action
  * @param {object} [extra]
@@ -159,6 +246,7 @@ async function mutate(action, extra = {}) {
 function render() {
   pruneThumbnailCache();
 
+  dom.autoSearchDelayInput.disabled = !dom.autoSearchSelectorCheckbox.checked;
   dom.pageCount.textContent = String(record.pages.length);
   dom.pagesEmpty.hidden = record.pages.length > 0;
   dom.clearButton.hidden = record.pages.length === 0;
@@ -298,6 +386,7 @@ async function addBySelector() {
   showStatus(t('batchWorking'));
 
   try {
+    await writeLastSearchSelector(selector);
     const response = await send({ type: MESSAGE.PICK_BY_SELECTOR, tabId, selector });
     const count = Number(response.count) || 0;
     showStatus(count === 1 ? t('batchAddedOne') : t('batchAdded', [count]));
@@ -352,16 +441,40 @@ async function savePdf() {
     const output = await readPdfOutput(tabId);
     if (!output?.blob) throw new Error(t('errPdfFailed'));
 
-    objectUrl = URL.createObjectURL(output.blob);
-    await chrome.downloads.download({
-      url: objectUrl,
-      filename: output.filename || suggestedFilename(),
-      saveAs: true,
-    });
+    const directory = await readAutoSaveDirectory();
+    const canWriteDirectory =
+      directory &&
+      typeof directory.queryPermission === 'function' &&
+      typeof directory.getFileHandle === 'function';
+    if (canWriteDirectory) {
+      const permission = await directory.queryPermission({ mode: 'readwrite' });
+      if (permission !== 'granted') throw new Error(t('errAutoSavePermission'));
+
+      const filename = await availablePdfFilename(
+        directory,
+        output.filename || suggestedFilename(),
+      );
+      const file = await directory.getFileHandle(filename, { create: true });
+      const writable = await file.createWritable();
+      try {
+        await writable.write(output.blob);
+        await writable.close();
+      } catch (error) {
+        await writable.abort().catch(() => undefined);
+        throw error;
+      }
+    } else {
+      objectUrl = URL.createObjectURL(output.blob);
+      await chrome.downloads.download({
+        url: objectUrl,
+        filename: output.filename || suggestedFilename(),
+        saveAs: true,
+      });
+    }
 
     await deletePdfOutput(tabId).catch(() => undefined);
     picking = false;
-    showStatus(t('saved'));
+    showStatus(t(canWriteDirectory ? 'savedToFolder' : 'saved'));
   } catch (error) {
     showStatus(error.message, true);
   } finally {
@@ -378,6 +491,42 @@ dom.printButton.addEventListener('click', () => void savePdf());
 dom.selectorButton.addEventListener('click', () => void addBySelector());
 dom.qualitySelect.addEventListener('change', () => {
   void writeImagePreset(dom.qualitySelect.value);
+});
+dom.keepPagesCheckbox.addEventListener('change', () => {
+  void writeKeepPagesOnNavigation(dom.keepPagesCheckbox.checked).catch((error) => {
+    showStatus(error.message, true);
+  });
+});
+dom.autoSearchSelectorCheckbox.addEventListener('change', () => {
+  void writeAutoSearchSelectorEnabled(dom.autoSearchSelectorCheckbox.checked).catch((error) => {
+    showStatus(error.message, true);
+  });
+});
+dom.autoSearchDelayInput.addEventListener('change', () => {
+  const rawSeconds = dom.autoSearchDelayInput.value.trim();
+  const seconds = Number(rawSeconds);
+  const delayMs = seconds * 1000;
+  if (
+    !rawSeconds ||
+    !Number.isFinite(seconds) ||
+    seconds < 0 ||
+    delayMs > MAX_AUTO_SEARCH_DELAY_MS
+  ) {
+    showStatus(t('errInvalidAutoSearchDelay'), true);
+    void readAutoSearchSelector().then(
+      ({ delayMs: savedDelay }) => (dom.autoSearchDelayInput.value = String(savedDelay / 1000)),
+    );
+    return;
+  }
+  void writeAutoSearchDelayMs(delayMs).catch((error) => {
+    showStatus(error.message, true);
+  });
+});
+dom.chooseFolderButton.addEventListener('click', () => void chooseAutoSaveFolder());
+dom.clearFolderButton.addEventListener('click', () => {
+  void deleteAutoSaveDirectory()
+    .then(() => updateAutoSaveFolderName())
+    .catch((error) => showStatus(error.message, true));
 });
 dom.selectorInput.addEventListener('input', () => {
   dom.selectorButton.disabled = !dom.selectorInput.value.trim();
@@ -423,5 +572,14 @@ chrome.tabs.onUpdated.addListener((updatedTabId, changeInfo) => {
 void readImagePreset().then((preset) => {
   dom.qualitySelect.value = preset;
 });
+void readKeepPagesOnNavigation().then((keepPages) => {
+  dom.keepPagesCheckbox.checked = keepPages;
+});
+void readAutoSearchSelector().then(({ enabled, delayMs }) => {
+  dom.autoSearchSelectorCheckbox.checked = enabled;
+  dom.autoSearchDelayInput.value = String(delayMs / 1000);
+  render();
+});
+void updateAutoSaveFolderName().catch((error) => showStatus(error.message, true));
 
 void syncActiveTab();

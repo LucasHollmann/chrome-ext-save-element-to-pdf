@@ -10,7 +10,12 @@ import { PDFDocument } from 'pdf-lib';
 import { t } from './shared/i18n.js';
 import { buildPrintStyle } from './shared/print-sheets.js';
 import { isUnsafeUrl } from './shared/sanitize.js';
-import { readImagePreset, resampleTargetFor } from './shared/settings.js';
+import {
+  readImagePreset,
+  readAutoSearchSelector,
+  readKeepPagesOnNavigation,
+  resampleTargetFor,
+} from './shared/settings.js';
 
 /**
  * Último CSS de impressão injetado em cada aba.
@@ -22,6 +27,10 @@ import { readImagePreset, resampleTargetFor } from './shared/settings.js';
  * @type {Map<number, string>}
  */
 const injectedPrintCss = new Map();
+/** @type {Map<number, { url: string, task: Promise<void>, completed: boolean }>} */
+const pendingNavigations = new Map();
+/** @type {Map<number, Promise<void>>} */
+const navigationTasks = new Map();
 import {
   clearTabPages,
   deletePdfOutput,
@@ -532,8 +541,67 @@ async function purgeOrphans() {
 // As páginas pertencem à aba e morrem com ela.
 chrome.tabs.onRemoved.addListener((tabId) => {
   injectedPrintCss.delete(tabId);
+  pendingNavigations.delete(tabId);
+  navigationTasks.delete(tabId);
   void clearTabPages(tabId).catch(() => undefined);
   void deletePdfOutput(tabId).catch(() => undefined);
 });
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (typeof changeInfo.url === 'string') {
+    const previousTask = navigationTasks.get(tabId) ?? Promise.resolve();
+    const navigation = {
+      url: changeInfo.url,
+      completed: false,
+      task: previousTask.catch((error) => {
+        console.error('Não foi possível concluir o processamento da navegação anterior.', error);
+      }).then(async () => {
+        if (await readKeepPagesOnNavigation()) return;
+        await clearTabPages(tabId);
+        notifyPanel(tabId, await readTabPages(tabId));
+      }),
+    };
+    pendingNavigations.set(tabId, navigation);
+    navigationTasks.set(tabId, navigation.task);
+  }
+
+  if (changeInfo.status !== 'complete') return;
+  const navigation = pendingNavigations.get(tabId);
+  if (!navigation || navigation.completed) return;
+
+  navigation.completed = true;
+  const task = finishNavigation(tabId, navigation);
+  navigationTasks.set(tabId, task);
+  void task.finally(() => {
+    if (navigationTasks.get(tabId) === task) navigationTasks.delete(tabId);
+  });
+});
 chrome.runtime.onStartup.addListener(() => void purgeOrphans());
 chrome.runtime.onInstalled.addListener(() => void purgeOrphans());
+
+/**
+ * @param {number} tabId
+ * @param {{ url: string, task: Promise<void>, completed: boolean }} navigation
+ * @returns {Promise<void>}
+ */
+async function finishNavigation(tabId, navigation) {
+  try {
+    await navigation.task;
+    if (pendingNavigations.get(tabId) !== navigation) return;
+    const tab = await chrome.tabs.get(tabId);
+    if (tab.url !== navigation.url) return;
+
+    const initialSearch = await readAutoSearchSelector();
+    if (!initialSearch.enabled || !initialSearch.selector) return;
+    await new Promise((resolve) => setTimeout(resolve, initialSearch.delayMs));
+    if (pendingNavigations.get(tabId) !== navigation) return;
+    const { enabled, selector } = await readAutoSearchSelector();
+    if (!enabled || !selector) return;
+    const currentTab = await chrome.tabs.get(tabId);
+    if (currentTab.url !== navigation.url) return;
+    await captureBySelector(tabId, selector);
+  } catch (error) {
+    console.error('Não foi possível repetir a busca por seletor após a navegação.', error);
+  } finally {
+    if (pendingNavigations.get(tabId) === navigation) pendingNavigations.delete(tabId);
+  }
+}

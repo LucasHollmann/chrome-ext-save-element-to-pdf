@@ -13,9 +13,10 @@
 import { t } from './i18n.js';
 
 const DATABASE_NAME = 'element-pdf-pages';
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 const STORE_NAME = 'pages';
 const OUTPUT_STORE = 'output';
+const SETTINGS_STORE = 'settings';
 
 /** Idade máxima de um conjunto órfão antes da coleta. */
 export const MAX_RECORD_AGE_MS = 24 * 60 * 60 * 1000;
@@ -51,6 +52,9 @@ function openDatabase() {
       }
       if (!database.objectStoreNames.contains(OUTPUT_STORE)) {
         database.createObjectStore(OUTPUT_STORE);
+      }
+      if (!database.objectStoreNames.contains(SETTINGS_STORE)) {
+        database.createObjectStore(SETTINGS_STORE);
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -210,4 +214,40 @@ export function readPdfOutput(tabId) {
  */
 export async function deletePdfOutput(tabId) {
   await withStore('readwrite', (store) => requestDone(store.delete(tabId)), OUTPUT_STORE);
+}
+
+/**
+ * Guarda a pasta escolhida para salvar PDFs sem exibir o diálogo de download.
+ *
+ * @param {FileSystemDirectoryHandle} handle
+ * @returns {Promise<void>}
+ */
+export async function writeAutoSaveDirectory(handle) {
+  await withStore(
+    'readwrite',
+    (store) => requestDone(store.put(handle, 'autoSaveDirectory')),
+    SETTINGS_STORE,
+  );
+}
+
+/**
+ * @returns {Promise<FileSystemDirectoryHandle | undefined>}
+ */
+export function readAutoSaveDirectory() {
+  return withStore(
+    'readonly',
+    (store) => requestDone(store.get('autoSaveDirectory')),
+    SETTINGS_STORE,
+  );
+}
+
+/**
+ * @returns {Promise<void>}
+ */
+export async function deleteAutoSaveDirectory() {
+  await withStore(
+    'readwrite',
+    (store) => requestDone(store.delete('autoSaveDirectory')),
+    SETTINGS_STORE,
+  );
 }

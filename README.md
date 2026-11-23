@@ -23,8 +23,15 @@ impressão do Chrome.
    regra `@page` nomeada — por isso não há seletor de retrato/paisagem: a proporção de cada página já
    vem do elemento.
 
-As páginas pertencem à aba: fechar a aba apaga o conjunto dela, e o painel sempre mostra as páginas
-da aba ativa.
+As páginas pertencem à aba: fechar a aba apaga o conjunto dela. Por padrão, navegar para outra URL
+também limpa as páginas dessa aba; marque **Manter páginas ao mudar de página** no painel para
+preservá-las durante a navegação. Marque **Repetir busca por seletor ao mudar de página** para
+capturar automaticamente os elementos que correspondem ao último seletor usado. O atraso é de 3
+segundos por padrão e pode ser alterado até 20 segundos. Em **Pasta para salvar automaticamente**,
+escolha uma pasta para gravar PDFs diretamente nela, sem substituir arquivos existentes; sem uma
+pasta selecionada, o Chrome pergunta onde salvar. Navegadores como o Brave que não oferecem o
+seletor de pastas na extensão usam o diálogo nativo para escolher o destino a cada salvamento. O
+painel sempre mostra as páginas da aba ativa.
 
 ## Estrutura
 

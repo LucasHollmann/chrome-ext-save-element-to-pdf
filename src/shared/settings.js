@@ -28,6 +28,92 @@ export const IMAGE_PRESETS = Object.freeze({
 export const DEFAULT_IMAGE_PRESET = 'original';
 
 const STORAGE_KEY = 'imagePreset';
+const KEEP_PAGES_ON_NAVIGATION_KEY = 'keepPagesOnNavigation';
+const AUTO_SEARCH_SELECTOR_KEY = 'autoSearchSelector';
+const LAST_SEARCH_SELECTOR_KEY = 'lastSearchSelector';
+const AUTO_SEARCH_DELAY_KEY = 'autoSearchDelayMs';
+export const DEFAULT_AUTO_SEARCH_DELAY_MS = 3000;
+export const MAX_AUTO_SEARCH_DELAY_MS = 20000;
+
+/**
+ * @param {unknown} delay
+ * @returns {number}
+ */
+export function normalizeAutoSearchDelayMs(delay) {
+  if (typeof delay !== 'number' || !Number.isFinite(delay)) {
+    return DEFAULT_AUTO_SEARCH_DELAY_MS;
+  }
+  return Math.min(MAX_AUTO_SEARCH_DELAY_MS, Math.max(0, Math.round(delay)));
+}
+
+/**
+ * @returns {Promise<boolean>}
+ */
+export async function readKeepPagesOnNavigation() {
+  try {
+    const stored = await chrome.storage.local.get(KEEP_PAGES_ON_NAVIGATION_KEY);
+    return stored?.[KEEP_PAGES_ON_NAVIGATION_KEY] === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * @param {boolean} keep
+ * @returns {Promise<void>}
+ */
+export async function writeKeepPagesOnNavigation(keep) {
+  await chrome.storage.local.set({ [KEEP_PAGES_ON_NAVIGATION_KEY]: keep === true });
+}
+
+/**
+ * @returns {Promise<{ enabled: boolean, selector: string, delayMs: number }>}
+ */
+export async function readAutoSearchSelector() {
+  try {
+    const stored = await chrome.storage.local.get([
+      AUTO_SEARCH_SELECTOR_KEY,
+      LAST_SEARCH_SELECTOR_KEY,
+      AUTO_SEARCH_DELAY_KEY,
+    ]);
+    return {
+      enabled: stored?.[AUTO_SEARCH_SELECTOR_KEY] === true,
+      selector:
+        typeof stored?.[LAST_SEARCH_SELECTOR_KEY] === 'string'
+          ? stored[LAST_SEARCH_SELECTOR_KEY].trim()
+          : '',
+      delayMs: normalizeAutoSearchDelayMs(stored?.[AUTO_SEARCH_DELAY_KEY]),
+    };
+  } catch {
+    return { enabled: false, selector: '', delayMs: DEFAULT_AUTO_SEARCH_DELAY_MS };
+  }
+}
+
+/**
+ * @param {boolean} enabled
+ * @returns {Promise<void>}
+ */
+export async function writeAutoSearchSelectorEnabled(enabled) {
+  await chrome.storage.local.set({ [AUTO_SEARCH_SELECTOR_KEY]: enabled === true });
+}
+
+/**
+ * @param {number} delayMs
+ * @returns {Promise<void>}
+ */
+export async function writeAutoSearchDelayMs(delayMs) {
+  await chrome.storage.local.set({
+    [AUTO_SEARCH_DELAY_KEY]: normalizeAutoSearchDelayMs(delayMs),
+  });
+}
+
+/**
+ * @param {string} selector
+ * @returns {Promise<void>}
+ */
+export async function writeLastSearchSelector(selector) {
+  await chrome.storage.local.set({ [LAST_SEARCH_SELECTOR_KEY]: selector.trim() });
+}
 
 /**
  * @param {unknown} name

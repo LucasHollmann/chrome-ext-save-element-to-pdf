@@ -375,6 +375,63 @@ button:focus-visible {
   line-height: 1.45;
 }
 
+.navigation-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  color: #5d6c65;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.navigation-option input {
+  margin: 1px 0 0;
+  accent-color: #147d52;
+}
+
+.delay-field,
+.folder-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.delay-field label,
+.folder-field > strong {
+  color: #5d6c65;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+#auto-search-delay {
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 8px;
+  border: 1px solid #dfe7e2;
+  border-radius: 8px;
+  background: white;
+  color: #2b3a33;
+  font: inherit;
+  font-size: 12px;
+}
+
+.folder-field {
+  margin-bottom: 10px;
+}
+
+.folder-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.folder-name {
+  overflow-wrap: anywhere;
+  color: #77857e;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 .progress {
   overflow: hidden;
   height: 4px;

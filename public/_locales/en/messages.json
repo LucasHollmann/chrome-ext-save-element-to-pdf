@@ -116,6 +116,9 @@
   "saved": {
     "message": "PDF generated. Choose where to save it."
   },
+  "savedToFolder": {
+    "message": "PDF saved to the selected folder."
+  },
   "errPdfFailed": {
     "message": "Could not generate the PDF."
   },
@@ -133,6 +136,42 @@
   },
   "selectorHint": {
     "message": "Each element becomes a page, in the order it appears on screen."
+  },
+  "keepPagesOnNavigation": {
+    "message": "Keep pages when navigating to another page"
+  },
+  "autoSearchSelector": {
+    "message": "Repeat selector search when navigating to another page"
+  },
+  "autoSearchDelayLabel": {
+    "message": "Wait before repeating (seconds)"
+  },
+  "autoSaveFolderLabel": {
+    "message": "Folder for automatic saving"
+  },
+  "chooseFolder": {
+    "message": "Choose folder"
+  },
+  "removeFolder": {
+    "message": "Remove"
+  },
+  "noFolderSelected": {
+    "message": "No folder selected; you will be asked where to save."
+  },
+  "folderPickerFallback": {
+    "message": "Brave does not allow extensions to choose a fixed folder. When saving a PDF, Brave will open a dialog so you can choose the location."
+  },
+  "errAutoSavePermission": {
+    "message": "The extension cannot write to this folder. Choose it again."
+  },
+  "errFolderPickerUnsupported": {
+    "message": "This Chrome version does not support direct folder selection."
+  },
+  "errInvalidAutoSearchDelay": {
+    "message": "Enter a delay between 0 and 20 seconds."
+  },
+  "errAutoSaveNameExhausted": {
+    "message": "Could not find an available filename in this folder."
   },
   "batchWorking": {
     "message": "Finding and capturing…"

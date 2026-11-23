@@ -116,6 +116,9 @@
   "saved": {
     "message": "PDF gerado. Escolha onde salvar."
   },
+  "savedToFolder": {
+    "message": "PDF salvo na pasta escolhida."
+  },
   "errPdfFailed": {
     "message": "Não foi possível gerar o PDF."
   },
@@ -133,6 +136,42 @@
   },
   "selectorHint": {
     "message": "Cada elemento vira uma página, na ordem em que aparece na tela."
+  },
+  "keepPagesOnNavigation": {
+    "message": "Manter páginas ao mudar de página"
+  },
+  "autoSearchSelector": {
+    "message": "Repetir busca por seletor ao mudar de página"
+  },
+  "autoSearchDelayLabel": {
+    "message": "Aguardar antes de repetir (segundos)"
+  },
+  "autoSaveFolderLabel": {
+    "message": "Pasta para salvar automaticamente"
+  },
+  "chooseFolder": {
+    "message": "Escolher pasta"
+  },
+  "removeFolder": {
+    "message": "Remover"
+  },
+  "noFolderSelected": {
+    "message": "Nenhuma pasta escolhida; será perguntado onde salvar."
+  },
+  "folderPickerFallback": {
+    "message": "O Brave não permite escolher uma pasta fixa pela extensão. Ao salvar o PDF, o Brave abrirá o diálogo para você escolher o local."
+  },
+  "errAutoSavePermission": {
+    "message": "A extensão não tem permissão para gravar nessa pasta. Escolha-a novamente."
+  },
+  "errFolderPickerUnsupported": {
+    "message": "Este Chrome não oferece suporte à seleção direta de pastas."
+  },
+  "errInvalidAutoSearchDelay": {
+    "message": "Informe um atraso entre 0 e 20 segundos."
+  },
+  "errAutoSaveNameExhausted": {
+    "message": "Não foi possível gerar um nome de arquivo disponível nessa pasta."
   },
   "batchWorking": {
     "message": "Procurando e capturando…"

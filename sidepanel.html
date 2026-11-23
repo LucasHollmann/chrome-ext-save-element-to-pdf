@@ -46,6 +46,20 @@
           Cada elemento vira uma página, na ordem em que aparece na tela.
         </p>
       </div>
+      <label class="navigation-option">
+        <input id="keep-pages-checkbox" type="checkbox" />
+        <span data-i18n="keepPagesOnNavigation">Manter páginas ao mudar de página</span>
+      </label>
+      <label class="navigation-option">
+        <input id="auto-search-selector-checkbox" type="checkbox" />
+        <span data-i18n="autoSearchSelector">Repetir busca por seletor ao mudar de página</span>
+      </label>
+      <div class="delay-field">
+        <label for="auto-search-delay" data-i18n="autoSearchDelayLabel"
+          >Aguardar antes de repetir (segundos)</label
+        >
+        <input id="auto-search-delay" type="number" min="0" max="20" step="0.1" value="3" />
+      </div>
     </div>
 
     <p id="status" class="status" role="status" hidden></p>
@@ -68,6 +82,31 @@
       <button id="print-button" class="primary-button" type="button" disabled data-i18n="saveAsPdf">
         Salvar como PDF
       </button>
+      <div class="folder-field">
+        <strong data-i18n="autoSaveFolderLabel">Pasta para salvar automaticamente</strong>
+        <div class="folder-actions">
+          <button
+            id="choose-folder-button"
+            class="secondary-button"
+            type="button"
+            data-i18n="chooseFolder"
+          >
+            Escolher pasta
+          </button>
+          <button
+            id="clear-folder-button"
+            class="link-button"
+            type="button"
+            hidden
+            data-i18n="removeFolder"
+          >
+            Remover
+          </button>
+        </div>
+        <span id="folder-name" class="folder-name" data-i18n="noFolderSelected">
+          Nenhuma pasta escolhida; será perguntado onde salvar.
+        </span>
+      </div>
       <div class="quality-field">
         <label for="quality-select" data-i18n="qualityLabel">Resolução das imagens</label>
         <select id="quality-select">
