@@ -65,6 +65,20 @@
       }
     }
   },
+  "locateElement": {
+    "message": "Rolar até o elemento da página $index$",
+    "placeholders": {
+      "index": {
+        "content": "$1"
+      }
+    }
+  },
+  "errNoAnchor": {
+    "message": "Essa página não guarda a localização do elemento de origem."
+  },
+  "errElementNotFound": {
+    "message": "O elemento não foi encontrado nesta página. Ele pode ter mudado ou sumido."
+  },
   "pickerInstruction": {
     "message": "Clique nos elementos que deseja salvar · Esc para encerrar"
   },

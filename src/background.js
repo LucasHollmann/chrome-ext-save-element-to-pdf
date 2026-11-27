@@ -74,6 +74,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     case MESSAGE.MUTATE_PAGES:
       work = mutatePages(message).then((record) => ({ record }));
       break;
+    case MESSAGE.SCROLL_TO_ELEMENT:
+      work = scrollToElement(message.tabId, message.id);
+      break;
     case MESSAGE.PAGE_CAPTURED:
       work = addCapturedPages([message.page], sender).then((record) => ({ record }));
       break;
@@ -442,6 +445,9 @@ async function addCapturedPages(pages, sender) {
       ...(typeof page.imageUrl === 'string' && !isUnsafeUrl(page.imageUrl)
         ? { imageUrl: page.imageUrl }
         : {}),
+      ...(typeof page.anchorSelector === 'string' && page.anchorSelector
+        ? { anchorSelector: page.anchorSelector.slice(0, 2000) }
+        : {}),
     }));
 
   if (validas.length === 0) throw new Error(t('errEmptyCapture'));
@@ -451,6 +457,30 @@ async function addCapturedPages(pages, sender) {
 
   notifyPanel(tabId, record);
   return record;
+}
+
+/**
+ * Pede à aba para rolar até o elemento de origem de uma página.
+ *
+ * @param {unknown} rawTabId
+ * @param {unknown} pageId
+ * @returns {Promise<{ found: boolean }>}
+ */
+async function scrollToElement(rawTabId, pageId) {
+  const tabId = await ensureContentScript(rawTabId);
+  if (!isValidId(pageId)) throw new Error(t('errBadRequest'));
+
+  const record = await readTabPages(tabId);
+  const page = record.pages.find((candidate) => candidate.id === pageId);
+  if (!page) throw new Error(t('errBadRequest'));
+  if (!page.anchorSelector) throw new Error(t('errNoAnchor'));
+
+  const response = await sendToTab(tabId, {
+    type: MESSAGE.SCROLL_TO_SELECTOR,
+    selector: page.anchorSelector,
+  });
+  if (!response.found) throw new Error(t('errElementNotFound'));
+  return { found: true };
 }
 
 /**

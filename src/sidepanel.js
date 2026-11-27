@@ -123,6 +123,7 @@ async function syncActiveTab() {
   }
 
   render();
+  scrollPagesListToEnd();
 }
 
 /** Monta (ou reaproveita) a miniatura de uma página. */
@@ -164,6 +165,11 @@ function thumbnailFor(page) {
   frame.setAttribute('aria-hidden', 'true');
   thumbnailCache.set(page.id, frame);
   return frame;
+}
+
+/** Rola o painel até o fim, para revelar a última página carregada. */
+function scrollPagesListToEnd() {
+  window.scrollTo({ top: document.documentElement.scrollHeight });
 }
 
 /** Remove do cache as miniaturas de páginas que já não existem. */
@@ -243,6 +249,17 @@ async function mutate(action, extra = {}) {
   }
 }
 
+/** Pede à aba acompanhada para rolar até o elemento de origem de uma página. */
+async function scrollToElement(pageId) {
+  if (typeof tabId !== 'number') return;
+  try {
+    await send({ type: MESSAGE.SCROLL_TO_ELEMENT, tabId, id: pageId });
+    showStatus('');
+  } catch (error) {
+    showStatus(error.message, true);
+  }
+}
+
 function render() {
   pruneThumbnailCache();
 
@@ -289,6 +306,15 @@ function render() {
     const controls = document.createElement('div');
     controls.className = 'page-controls';
 
+    const locate = document.createElement('button');
+    locate.type = 'button';
+    locate.className = 'icon-button';
+    locate.textContent = '⌖';
+    locate.disabled = !page.anchorSelector;
+    locate.setAttribute('aria-label', t('locateElement', [position]));
+    locate.title = t('locateElement', [position]);
+    locate.addEventListener('click', () => void scrollToElement(page.id));
+
     const up = document.createElement('button');
     up.type = 'button';
     up.className = 'icon-button';
@@ -312,7 +338,7 @@ function render() {
     remove.setAttribute('aria-label', t('removePage', [position]));
     remove.addEventListener('click', () => mutate(MUTATION.REMOVE, { id: page.id }));
 
-    controls.append(up, down, remove);
+    controls.append(locate, up, down, remove);
     item.append(controls);
 
     item.addEventListener('dragstart', (event) => {
@@ -543,6 +569,7 @@ chrome.runtime.onMessage.addListener((message) => {
   if (message?.type === MESSAGE.PAGES_UPDATED && message.tabId === tabId) {
     record = message.record;
     render();
+    scrollPagesListToEnd();
   }
 
   if (message?.type === MESSAGE.PDF_PROGRESS && message.tabId === tabId) {

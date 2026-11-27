@@ -65,6 +65,20 @@
       }
     }
   },
+  "locateElement": {
+    "message": "Scroll to page $index$'s element",
+    "placeholders": {
+      "index": {
+        "content": "$1"
+      }
+    }
+  },
+  "errNoAnchor": {
+    "message": "This page does not store its source element's location."
+  },
+  "errElementNotFound": {
+    "message": "The element was not found on this page. It may have changed or disappeared."
+  },
   "pickerInstruction": {
     "message": "Click the elements you want to save · Esc to finish"
   },

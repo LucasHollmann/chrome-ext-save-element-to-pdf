@@ -367,6 +367,52 @@ function installPicker() {
   }
 
   /**
+   * @param {string} value
+   * @returns {string}
+   */
+  function cssEscape(value) {
+    if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') return CSS.escape(value);
+    return value.replace(/[^a-zA-Z0-9_-]/g, (character) => `\\${character}`);
+  }
+
+  /**
+   * Monta um seletor CSS capaz de reencontrar o elemento mais tarde, para a
+   * opção de rolar até ele. Sobe até achar um ancestral com `id` único; na
+   * falta de um, usa a posição entre os irmãos em cada nível.
+   *
+   * Não há garantia de que o elemento ainda exista quando o seletor for usado
+   * — a página pode ter mudado entre uma visita e outra — então é só uma
+   * tentativa de melhor esforço.
+   *
+   * @param {Element} element
+   * @returns {string | null}
+   */
+  function buildAnchorSelector(element) {
+    const segments = [];
+    let current = element;
+
+    while (current instanceof Element && current !== document.documentElement) {
+      const currentId = current.id;
+      if (currentId && document.querySelectorAll(`#${cssEscape(currentId)}`).length === 1) {
+        segments.unshift(`#${cssEscape(currentId)}`);
+        return segments.join(' > ');
+      }
+
+      const parent = current.parentElement;
+      if (!parent) {
+        segments.unshift(current.tagName.toLowerCase());
+        break;
+      }
+
+      const index = [...parent.children].indexOf(current) + 1;
+      segments.unshift(`${current.tagName.toLowerCase()}:nth-child(${index})`);
+      current = parent;
+    }
+
+    return segments.length > 0 ? segments.join(' > ') : null;
+  }
+
+  /**
    * @param {Element} element
    * @returns {import('./shared/storage.js').CapturedPage | null}
    */
@@ -376,6 +422,7 @@ function installPicker() {
 
     const rect = element.getBoundingClientRect();
     const imageUrl = plainImageSource(element);
+    const anchorSelector = buildAnchorSelector(element);
     return {
       id: crypto.randomUUID(),
       label: labelFor(element),
@@ -383,7 +430,57 @@ function installPicker() {
       width: Math.max(1, Math.round(rect.width)),
       height: Math.max(1, Math.round(Math.max(rect.height, element.scrollHeight))),
       ...(imageUrl ? { imageUrl } : {}),
+      ...(anchorSelector ? { anchorSelector } : {}),
     };
+  }
+
+  /**
+   * Rola até o elemento indicado pelo seletor e o destaca por um instante.
+   *
+   * @param {unknown} rawSelector
+   * @returns {boolean} se o elemento foi encontrado
+   */
+  function scrollToSelector(rawSelector) {
+    if (typeof rawSelector !== 'string' || !rawSelector) return false;
+
+    let element;
+    try {
+      element = document.querySelector(rawSelector);
+    } catch {
+      return false;
+    }
+    if (!element) return false;
+
+    element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    // Dá tempo da rolagem suave se assentar antes de medir a posição final.
+    setTimeout(() => flashAnchor(element), 400);
+    return true;
+  }
+
+  /**
+   * @param {Element} element
+   */
+  function flashAnchor(element) {
+    const rect = element.getBoundingClientRect();
+    const marker = document.createElement('div');
+    Object.assign(marker.style, BASE_OVERLAY_STYLE, {
+      border: '2px solid #19a66a',
+      background: 'rgba(25, 166, 106, 0.18)',
+      boxSizing: 'border-box',
+      left: `${rect.left}px`,
+      top: `${rect.top}px`,
+      width: `${rect.width}px`,
+      height: `${rect.height}px`,
+      transition: 'opacity .4s ease',
+    });
+    marker.setAttribute('aria-hidden', 'true');
+    marker.setAttribute(OVERLAY_ATTRIBUTE, '');
+    document.documentElement.append(marker);
+
+    setTimeout(() => {
+      marker.style.opacity = '0';
+      setTimeout(() => marker.remove(), 400);
+    }, 900);
   }
 
   /**
@@ -592,6 +689,11 @@ function installPicker() {
     if (message?.type === MESSAGE.STOP_SELECTION) {
       stopPicker();
       sendResponse({ ok: true });
+      return false;
+    }
+
+    if (message?.type === MESSAGE.SCROLL_TO_SELECTOR) {
+      sendResponse({ ok: true, found: scrollToSelector(message.selector) });
       return false;
     }
 

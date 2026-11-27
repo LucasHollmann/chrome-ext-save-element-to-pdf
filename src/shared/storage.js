@@ -31,6 +31,8 @@ export const MAX_RECORD_AGE_MS = 24 * 60 * 60 * 1000;
  *   re-codificado pelo mecanismo de impressão
  * @property {number} width largura do elemento na origem, em px
  * @property {number} height altura do elemento na origem, em px
+ * @property {string} [anchorSelector] seletor CSS para reencontrar o elemento
+ *   de origem na página, quando possível
  */
 
 /**
