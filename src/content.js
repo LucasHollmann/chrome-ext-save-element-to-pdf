@@ -484,53 +484,109 @@ function installPicker() {
   }
 
   /**
-   * Captura de uma vez tudo o que casar com um seletor CSS, uma página por
-   * elemento.
+   * @param {number} ms
+   * @returns {Promise<void>}
+   */
+  function wait(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  /**
+   * Elementos que casam com o seletor, visíveis e ainda não capturados, na
+   * ordem em que aparecem na tela.
    *
-   * As páginas vão numa mensagem só: enviar uma por uma faria o service worker
-   * reescrever o registro inteiro a cada elemento, o que cresce com o quadrado
-   * da quantidade.
+   * Reconsultada a cada rodada (nunca um retrato só, tirado no início): é assim
+   * que um elemento carregado depois — por rolagem infinita, por exemplo —
+   * entra na leva seguinte.
+   *
+   * @param {string} selector
+   * @param {Set<Element>} captured
+   * @returns {Element[]}
+   */
+  function pendingMatches(selector, captured) {
+    const matches = document.querySelectorAll(selector);
+    const visible = [...matches].filter((element) => {
+      if (captured.has(element)) return false;
+      const rect = element.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    });
+    return inScreenOrder(visible);
+  }
+
+  /** Rodadas sem nada de novo toleradas antes de dar o lote por encerrado. */
+  const MAX_IDLE_ROUNDS = 4;
+  /** Intervalo entre essas rodadas, para dar tempo do conteúdo chegar. */
+  const IDLE_RECHECK_MS = 800;
+
+  /**
+   * Captura tudo o que casar com um seletor CSS, uma página por elemento —
+   * cada uma entregue ao painel assim que é capturada, não todas juntas no
+   * final.
+   *
+   * Antes de cada captura a tela rola até o elemento — o que também dá tempo
+   * para conteúdo carregado sob demanda (`loading="lazy"`, observers de
+   * rolagem) aparecer antes do HTML ser lido. O atraso entre um elemento e o
+   * próximo é configurável para páginas cujo conteúdo demora a carregar.
+   *
+   * Elementos que só passam a casar com o seletor depois de a captura já ter
+   * começado — por exemplo, carregados por rolagem infinita à medida que o
+   * próprio lote rola a página — também entram: a cada rodada o seletor é
+   * reconsultado, e só para quando algumas rodadas seguidas não encontram
+   * nada novo.
    *
    * @param {unknown} rawSelector
+   * @param {unknown} [rawDelayMs]
    * @returns {Promise<number>} quantas páginas foram adicionadas
    */
-  async function captureBySelector(rawSelector) {
+  async function captureBySelector(rawSelector, rawDelayMs) {
     const selector = typeof rawSelector === 'string' ? rawSelector.trim() : '';
     if (!selector) throw new Error(t('errInvalidSelector'));
     if (busy) throw new Error(t('errPreparePdf'));
 
-    let matches;
+    const delayMs = Math.max(0, Number(rawDelayMs) || 0);
+
+    let initialCount;
     try {
-      matches = [...document.querySelectorAll(selector)];
+      initialCount = document.querySelectorAll(selector).length;
     } catch {
       throw new Error(t('errInvalidSelector'));
     }
-
-    // Elementos sem caixa não rendem página nenhuma.
-    const visible = matches.filter((element) => {
-      const rect = element.getBoundingClientRect();
-      return rect.width > 0 && rect.height > 0;
-    });
-    if (visible.length === 0) throw new Error(t('errNoMatch'));
+    if (initialCount === 0) throw new Error(t('errNoMatch'));
 
     busy = true;
-    const ordered = inScreenOrder(visible);
-    const progress = showNotice(t('pickerBatchProgress', [0, ordered.length]), false, 0);
+    const captured = new Set();
+    let addedCount = 0;
+    const progress = showNotice(t('batchWorking'), false, 0);
 
     try {
-      /** @type {import('./shared/storage.js').CapturedPage[]} */
-      const pages = [];
-      for (const [index, element] of ordered.entries()) {
-        progress.setText(t('pickerBatchProgress', [index + 1, ordered.length]));
-        await nextPaint();
-        const page = pageFrom(element);
-        if (page) pages.push(page);
+      let idleRounds = 0;
+      while (idleRounds < MAX_IDLE_ROUNDS) {
+        const pending = pendingMatches(selector, captured);
+        if (pending.length === 0) {
+          idleRounds += 1;
+          await wait(IDLE_RECHECK_MS);
+          continue;
+        }
+        idleRounds = 0;
+
+        for (const element of pending) {
+          captured.add(element);
+          element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          await nextPaint();
+          if (delayMs > 0) await wait(delayMs);
+
+          const page = pageFrom(element);
+          if (!page) continue;
+
+          await chrome.runtime.sendMessage({ type: MESSAGE.PAGE_CAPTURED, page });
+          addedCount += 1;
+          progress.setText(t('pickerBatchProgress', [addedCount]));
+        }
       }
 
-      if (pages.length === 0) throw new Error(t('errEmptyCapture'));
-      await chrome.runtime.sendMessage({ type: MESSAGE.PAGES_CAPTURED, pages });
-      showNotice(t('pickerBatchAdded', [pages.length]), false, 2400);
-      return pages.length;
+      if (addedCount === 0) throw new Error(t('errEmptyCapture'));
+      showNotice(t('pickerBatchAdded', [addedCount]), false, 2400);
+      return addedCount;
     } finally {
       busy = false;
       progress.remove();
@@ -698,7 +754,7 @@ function installPicker() {
     }
 
     if (message?.type === MESSAGE.CAPTURE_SELECTOR) {
-      captureBySelector(message.selector).then(
+      captureBySelector(message.selector, message.delayMs).then(
         (count) => sendResponse({ ok: true, count }),
         (error) => sendResponse({ ok: false, error: error.message }),
       );

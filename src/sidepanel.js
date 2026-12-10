@@ -18,10 +18,13 @@ import {
 import {
   readImagePreset,
   readAutoSearchSelector,
+  readBatchCaptureDelayMs,
   readKeepPagesOnNavigation,
   MAX_AUTO_SEARCH_DELAY_MS,
+  MAX_BATCH_CAPTURE_DELAY_MS,
   writeAutoSearchSelectorEnabled,
   writeAutoSearchDelayMs,
+  writeBatchCaptureDelayMs,
   writeLastSearchSelector,
   writeImagePreset,
   writeKeepPagesOnNavigation,
@@ -34,6 +37,7 @@ const dom = {
   pickButton: /** @type {HTMLButtonElement} */ (document.getElementById('pick-button')),
   selectorInput: /** @type {HTMLInputElement} */ (document.getElementById('selector-input')),
   selectorButton: /** @type {HTMLButtonElement} */ (document.getElementById('selector-button')),
+  batchDelayInput: /** @type {HTMLInputElement} */ (document.getElementById('batch-delay-input')),
   printButton: /** @type {HTMLButtonElement} */ (document.getElementById('print-button')),
   clearButton: /** @type {HTMLButtonElement} */ (document.getElementById('clear-button')),
   pagesList: /** @type {HTMLOListElement} */ (document.getElementById('pages-list')),
@@ -413,7 +417,8 @@ async function addBySelector() {
 
   try {
     await writeLastSearchSelector(selector);
-    const response = await send({ type: MESSAGE.PICK_BY_SELECTOR, tabId, selector });
+    const delayMs = Number(dom.batchDelayInput.value) || 0;
+    const response = await send({ type: MESSAGE.PICK_BY_SELECTOR, tabId, selector, delayMs });
     const count = Number(response.count) || 0;
     showStatus(count === 1 ? t('batchAddedOne') : t('batchAdded', [count]));
     dom.selectorInput.value = '';
@@ -548,6 +553,18 @@ dom.autoSearchDelayInput.addEventListener('change', () => {
     showStatus(error.message, true);
   });
 });
+dom.batchDelayInput.addEventListener('change', () => {
+  const raw = dom.batchDelayInput.value.trim();
+  const delayMs = Number(raw);
+  if (!raw || !Number.isFinite(delayMs) || delayMs < 0 || delayMs > MAX_BATCH_CAPTURE_DELAY_MS) {
+    showStatus(t('errInvalidBatchDelay'), true);
+    void readBatchCaptureDelayMs().then((saved) => (dom.batchDelayInput.value = String(saved)));
+    return;
+  }
+  void writeBatchCaptureDelayMs(delayMs).catch((error) => {
+    showStatus(error.message, true);
+  });
+});
 dom.chooseFolderButton.addEventListener('click', () => void chooseAutoSaveFolder());
 dom.clearFolderButton.addEventListener('click', () => {
   void deleteAutoSaveDirectory()
@@ -606,6 +623,9 @@ void readAutoSearchSelector().then(({ enabled, delayMs }) => {
   dom.autoSearchSelectorCheckbox.checked = enabled;
   dom.autoSearchDelayInput.value = String(delayMs / 1000);
   render();
+});
+void readBatchCaptureDelayMs().then((delayMs) => {
+  dom.batchDelayInput.value = String(delayMs);
 });
 void updateAutoSaveFolderName().catch((error) => showStatus(error.message, true));
 

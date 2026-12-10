@@ -43,8 +43,15 @@
           Adicionar correspondentes
         </button>
         <p class="selector-hint" data-i18n="selectorHint">
-          Cada elemento vira uma página, na ordem em que aparece na tela.
+          Cada elemento vira uma página, na ordem em que aparece na tela. A tela rola até cada
+          elemento antes de capturá-lo.
         </p>
+        <div class="delay-field">
+          <label for="batch-delay-input" data-i18n="batchDelayLabel"
+            >Atraso entre capturas (ms)</label
+          >
+          <input id="batch-delay-input" type="number" min="0" max="10000" step="50" value="300" />
+        </div>
       </div>
       <label class="navigation-option">
         <input id="keep-pages-checkbox" type="checkbox" />

@@ -39,8 +39,6 @@ export const MESSAGE = Object.freeze({
 
   /** Content script → service worker: elemento capturado. */
   PAGE_CAPTURED: 'PAGE_CAPTURED',
-  /** Content script → service worker: vários elementos capturados de uma vez. */
-  PAGES_CAPTURED: 'PAGES_CAPTURED',
   /** Content script → painel: a escolha foi cancelada na página (Esc). */
   PICK_CANCELLED: 'PICK_CANCELLED',
 

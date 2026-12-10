@@ -149,7 +149,13 @@
     "message": "Add matches"
   },
   "selectorHint": {
-    "message": "Each element becomes a page, in the order it appears on screen."
+    "message": "Each element becomes a page, in the order it appears on screen. The screen scrolls to each element before capturing it."
+  },
+  "batchDelayLabel": {
+    "message": "Delay between captures (ms)"
+  },
+  "errInvalidBatchDelay": {
+    "message": "Enter a delay between 0 and 10000 ms."
   },
   "keepPagesOnNavigation": {
     "message": "Keep pages when navigating to another page"
@@ -202,13 +208,10 @@
     "message": "1 page added."
   },
   "pickerBatchProgress": {
-    "message": "Capturing $done$ of $total$…",
+    "message": "Capturing element $count$…",
     "placeholders": {
-      "done": {
+      "count": {
         "content": "$1"
-      },
-      "total": {
-        "content": "$2"
       }
     }
   },

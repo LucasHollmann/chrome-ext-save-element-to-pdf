@@ -11,6 +11,7 @@ import { t } from './shared/i18n.js';
 import { buildPrintStyle } from './shared/print-sheets.js';
 import { isUnsafeUrl } from './shared/sanitize.js';
 import {
+  normalizeBatchCaptureDelayMs,
   readImagePreset,
   readAutoSearchSelector,
   readKeepPagesOnNavigation,
@@ -62,7 +63,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       work = stopSelection(message.tabId).then(() => ({}));
       break;
     case MESSAGE.PICK_BY_SELECTOR:
-      work = captureBySelector(message.tabId, message.selector);
+      work = captureBySelector(message.tabId, message.selector, message.delayMs);
       break;
     case MESSAGE.PRINT_PAGES:
       // Devolve `{ pdf, filename }`: o painel é quem salva o arquivo.
@@ -79,9 +80,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       break;
     case MESSAGE.PAGE_CAPTURED:
       work = addCapturedPages([message.page], sender).then((record) => ({ record }));
-      break;
-    case MESSAGE.PAGES_CAPTURED:
-      work = addCapturedPages(message.pages, sender).then((record) => ({ record }));
       break;
     default:
       return false;
@@ -162,11 +160,16 @@ async function startSelection(rawTabId) {
  *
  * @param {unknown} rawTabId
  * @param {unknown} selector
+ * @param {unknown} [delayMs]
  * @returns {Promise<{ count: number }>}
  */
-async function captureBySelector(rawTabId, selector) {
+async function captureBySelector(rawTabId, selector, delayMs) {
   const tabId = await ensureContentScript(rawTabId);
-  const response = await sendToTab(tabId, { type: MESSAGE.CAPTURE_SELECTOR, selector });
+  const response = await sendToTab(tabId, {
+    type: MESSAGE.CAPTURE_SELECTOR,
+    selector,
+    delayMs: normalizeBatchCaptureDelayMs(delayMs),
+  });
   return { count: Number(response.count) || 0 };
 }
 
@@ -582,13 +585,15 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
     const navigation = {
       url: changeInfo.url,
       completed: false,
-      task: previousTask.catch((error) => {
-        console.error('Não foi possível concluir o processamento da navegação anterior.', error);
-      }).then(async () => {
-        if (await readKeepPagesOnNavigation()) return;
-        await clearTabPages(tabId);
-        notifyPanel(tabId, await readTabPages(tabId));
-      }),
+      task: previousTask
+        .catch((error) => {
+          console.error('Não foi possível concluir o processamento da navegação anterior.', error);
+        })
+        .then(async () => {
+          if (await readKeepPagesOnNavigation()) return;
+          await clearTabPages(tabId);
+          notifyPanel(tabId, await readTabPages(tabId));
+        }),
     };
     pendingNavigations.set(tabId, navigation);
     navigationTasks.set(tabId, navigation.task);

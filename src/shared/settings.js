@@ -35,6 +35,11 @@ const AUTO_SEARCH_DELAY_KEY = 'autoSearchDelayMs';
 export const DEFAULT_AUTO_SEARCH_DELAY_MS = 3000;
 export const MAX_AUTO_SEARCH_DELAY_MS = 20000;
 
+const BATCH_CAPTURE_DELAY_KEY = 'batchCaptureDelayMs';
+/** Tempo padrão, em ms, para cada elemento se assentar na tela antes da captura. */
+export const DEFAULT_BATCH_CAPTURE_DELAY_MS = 300;
+export const MAX_BATCH_CAPTURE_DELAY_MS = 10000;
+
 /**
  * @param {unknown} delay
  * @returns {number}
@@ -44,6 +49,39 @@ export function normalizeAutoSearchDelayMs(delay) {
     return DEFAULT_AUTO_SEARCH_DELAY_MS;
   }
   return Math.min(MAX_AUTO_SEARCH_DELAY_MS, Math.max(0, Math.round(delay)));
+}
+
+/**
+ * @param {unknown} delay
+ * @returns {number}
+ */
+export function normalizeBatchCaptureDelayMs(delay) {
+  if (typeof delay !== 'number' || !Number.isFinite(delay)) {
+    return DEFAULT_BATCH_CAPTURE_DELAY_MS;
+  }
+  return Math.min(MAX_BATCH_CAPTURE_DELAY_MS, Math.max(0, Math.round(delay)));
+}
+
+/**
+ * @returns {Promise<number>}
+ */
+export async function readBatchCaptureDelayMs() {
+  try {
+    const stored = await chrome.storage.local.get(BATCH_CAPTURE_DELAY_KEY);
+    return normalizeBatchCaptureDelayMs(stored?.[BATCH_CAPTURE_DELAY_KEY]);
+  } catch {
+    return DEFAULT_BATCH_CAPTURE_DELAY_MS;
+  }
+}
+
+/**
+ * @param {number} delayMs
+ * @returns {Promise<void>}
+ */
+export async function writeBatchCaptureDelayMs(delayMs) {
+  await chrome.storage.local.set({
+    [BATCH_CAPTURE_DELAY_KEY]: normalizeBatchCaptureDelayMs(delayMs),
+  });
 }
 
 /**
