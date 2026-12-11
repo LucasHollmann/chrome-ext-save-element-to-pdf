@@ -128,7 +128,7 @@
     "message": "O armazenamento da página foi cancelado."
   },
   "saved": {
-    "message": "PDF gerado. Escolha onde salvar."
+    "message": "PDF salvo na pasta de downloads."
   },
   "savedToFolder": {
     "message": "PDF salvo na pasta escolhida."
@@ -176,7 +176,7 @@
     "message": "Remover"
   },
   "noFolderSelected": {
-    "message": "Nenhuma pasta escolhida; será perguntado onde salvar."
+    "message": "Nenhuma pasta escolhida; o PDF vai direto para a pasta de downloads."
   },
   "folderPickerFallback": {
     "message": "O Brave não permite escolher uma pasta fixa pela extensão. Ao salvar o PDF, o Brave abrirá o diálogo para você escolher o local."
@@ -251,5 +251,20 @@
   },
   "qualityScreen": {
     "message": "Tela — 96 dpi"
+  },
+  "settingsHeading": {
+    "message": "Configurações"
+  },
+  "autoSaveAfterBatch": {
+    "message": "Salvar automaticamente após adicionar em lote por seletor"
+  },
+  "clickAfterSave": {
+    "message": "Clicar em um seletor após salvar o PDF"
+  },
+  "clickAfterSaveSelectorPlaceholder": {
+    "message": ".next-page"
+  },
+  "clickAfterSaveHint": {
+    "message": "Útil para avançar para a próxima página automaticamente, por exemplo um botão de “próximo”."
   }
 }

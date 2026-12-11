@@ -244,6 +244,27 @@ export function readAutoSaveDirectory() {
 }
 
 /**
+ * Gera um nome que não substitui um PDF já existente na pasta selecionada.
+ *
+ * @param {FileSystemDirectoryHandle} directory
+ * @param {string} filename
+ * @returns {Promise<string>}
+ */
+export async function availablePdfFilename(directory, filename) {
+  const base = filename.replace(/\.pdf$/i, '') || 'documento';
+  for (let suffix = 0; suffix < 10000; suffix += 1) {
+    const candidate = `${base}${suffix ? ` (${suffix})` : ''}.pdf`;
+    try {
+      await directory.getFileHandle(candidate);
+    } catch (error) {
+      if (error.name === 'NotFoundError') return candidate;
+      throw error;
+    }
+  }
+  throw new Error(t('errAutoSaveNameExhausted'));
+}
+
+/**
  * @returns {Promise<void>}
  */
 export async function deleteAutoSaveDirectory() {

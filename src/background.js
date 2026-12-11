@@ -13,7 +13,9 @@ import { isUnsafeUrl } from './shared/sanitize.js';
 import {
   normalizeBatchCaptureDelayMs,
   readImagePreset,
+  readAutoSaveAfterBatch,
   readAutoSearchSelector,
+  readClickAfterSave,
   readKeepPagesOnNavigation,
   resampleTargetFor,
 } from './shared/settings.js';
@@ -33,10 +35,13 @@ const pendingNavigations = new Map();
 /** @type {Map<number, Promise<void>>} */
 const navigationTasks = new Map();
 import {
+  availablePdfFilename,
   clearTabPages,
   deletePdfOutput,
   purgeOrphanPages,
   putPdfOutput,
+  readAutoSaveDirectory,
+  readPdfOutput,
   readTabPages,
   updateTabPages,
 } from './shared/storage.js';
@@ -77,6 +82,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       break;
     case MESSAGE.SCROLL_TO_ELEMENT:
       work = scrollToElement(message.tabId, message.id);
+      break;
+    case MESSAGE.CLICK_SELECTOR:
+      work = clickSelector(message.tabId, message.selector);
       break;
     case MESSAGE.PAGE_CAPTURED:
       work = addCapturedPages([message.page], sender).then((record) => ({ record }));
@@ -425,6 +433,83 @@ async function pdfFilename(tabId) {
 }
 
 /**
+ * Converte um blob em base64, para servir de `data:` URL.
+ *
+ * O painel usa `URL.createObjectURL` para o download, mas o service worker não
+ * fica com essa URL endereçável fora do seu próprio contexto; uma `data:` URL
+ * não depende disso.
+ *
+ * @param {Blob} blob
+ * @returns {Promise<string>}
+ */
+async function blobToBase64(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const CHUNK = 0x8000;
+  let binary = '';
+  for (let index = 0; index < bytes.length; index += CHUNK) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(index, index + CHUNK));
+  }
+  return btoa(binary);
+}
+
+/**
+ * Gera o PDF da aba e salva sozinho, sem depender do painel — é o que permite
+ * ao lote repetido por navegação (painel fechado ou não) terminar salvo.
+ *
+ * @param {number} tabId
+ * @returns {Promise<void>}
+ */
+async function autoSavePdf(tabId) {
+  await printPages(tabId);
+
+  const output = await readPdfOutput(tabId);
+  if (!output?.blob) return;
+
+  try {
+    const directory = await readAutoSaveDirectory();
+    const canWriteDirectory =
+      directory &&
+      typeof directory.queryPermission === 'function' &&
+      typeof directory.getFileHandle === 'function';
+
+    let savedToDirectory = false;
+    if (canWriteDirectory) {
+      try {
+        const permission = await directory.queryPermission({ mode: 'readwrite' });
+        if (permission !== 'granted') throw new Error(t('errAutoSavePermission'));
+
+        const filename = await availablePdfFilename(directory, output.filename || t('extName'));
+        const file = await directory.getFileHandle(filename, { create: true });
+        const writable = await file.createWritable();
+        try {
+          await writable.write(output.blob);
+          await writable.close();
+        } catch (error) {
+          await writable.abort().catch(() => undefined);
+          throw error;
+        }
+        savedToDirectory = true;
+      } catch (error) {
+        // Não deixa o PDF se perder: sem ninguém vendo o erro (o disparo é
+        // automático), cair para o download é melhor do que desistir.
+        console.error('Não foi possível gravar na pasta escolhida.', error);
+      }
+    }
+
+    if (!savedToDirectory) {
+      const base64 = await blobToBase64(output.blob);
+      await chrome.downloads.download({
+        url: `data:application/pdf;base64,${base64}`,
+        filename: output.filename || `${t('extName')}.pdf`,
+        saveAs: false,
+      });
+    }
+  } finally {
+    await deletePdfOutput(tabId).catch(() => undefined);
+  }
+}
+
+/**
  * Guarda as páginas capturadas e avisa o painel.
  *
  * Um lote inteiro entra numa escrita só: gravar uma a uma reescreveria o
@@ -484,6 +569,20 @@ async function scrollToElement(rawTabId, pageId) {
   });
   if (!response.found) throw new Error(t('errElementNotFound'));
   return { found: true };
+}
+
+/**
+ * Pede à aba para clicar no elemento que casa com o seletor — usado para
+ * avançar automaticamente para a próxima página de um site, depois de salvar.
+ *
+ * @param {unknown} rawTabId
+ * @param {unknown} selector
+ * @returns {Promise<{ found: boolean }>}
+ */
+async function clickSelector(rawTabId, selector) {
+  const tabId = await ensureContentScript(rawTabId);
+  const response = await sendToTab(tabId, { type: MESSAGE.CLICK_ELEMENT, selector });
+  return { found: Boolean(response.found) };
 }
 
 /**
@@ -633,7 +732,19 @@ async function finishNavigation(tabId, navigation) {
     if (!enabled || !selector) return;
     const currentTab = await chrome.tabs.get(tabId);
     if (currentTab.url !== navigation.url) return;
-    await captureBySelector(tabId, selector);
+    const captured = await captureBySelector(tabId, selector);
+
+    if (captured.count > 0 && (await readAutoSaveAfterBatch())) {
+      try {
+        await autoSavePdf(tabId);
+        const clickAfterSave = await readClickAfterSave();
+        if (clickAfterSave.enabled && clickAfterSave.selector) {
+          await clickSelector(tabId, clickAfterSave.selector).catch(() => undefined);
+        }
+      } catch (error) {
+        console.error('Não foi possível salvar o PDF automaticamente após o lote.', error);
+      }
+    }
   } catch (error) {
     console.error('Não foi possível repetir a busca por seletor após a navegação.', error);
   } finally {

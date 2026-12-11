@@ -128,7 +128,7 @@
     "message": "Storing the page was cancelled."
   },
   "saved": {
-    "message": "PDF generated. Choose where to save it."
+    "message": "PDF saved to the Downloads folder."
   },
   "savedToFolder": {
     "message": "PDF saved to the selected folder."
@@ -176,7 +176,7 @@
     "message": "Remove"
   },
   "noFolderSelected": {
-    "message": "No folder selected; you will be asked where to save."
+    "message": "No folder selected; the PDF goes straight to the Downloads folder."
   },
   "folderPickerFallback": {
     "message": "Brave does not allow extensions to choose a fixed folder. When saving a PDF, Brave will open a dialog so you can choose the location."
@@ -251,5 +251,20 @@
   },
   "qualityScreen": {
     "message": "Screen — 96 dpi"
+  },
+  "settingsHeading": {
+    "message": "Settings"
+  },
+  "autoSaveAfterBatch": {
+    "message": "Automatically save after adding in bulk by selector"
+  },
+  "clickAfterSave": {
+    "message": "Click a selector after saving the PDF"
+  },
+  "clickAfterSaveSelectorPlaceholder": {
+    "message": ".next-page"
+  },
+  "clickAfterSaveHint": {
+    "message": "Useful to automatically move to the next page, for example a “next” button."
   }
 }
