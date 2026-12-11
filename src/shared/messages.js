@@ -30,6 +30,8 @@ export const MESSAGE = Object.freeze({
   CAPTURE_SELECTOR: 'CAPTURE_SELECTOR',
   /** Service worker → content script: role até o elemento indicado pelo seletor. */
   SCROLL_TO_SELECTOR: 'SCROLL_TO_SELECTOR',
+  /** Service worker → content script: leia a posição de elementos já salvos. */
+  GET_ELEMENT_POSITIONS: 'GET_ELEMENT_POSITIONS',
   /** Service worker → content script: traga os bytes de uma imagem da página. */
   FETCH_IMAGE: 'FETCH_IMAGE',
   /** Service worker → content script: monte as folhas na página. */
@@ -51,6 +53,7 @@ export const MESSAGE = Object.freeze({
 /** Operações aceitas por `MUTATE_PAGES`. */
 export const MUTATION = Object.freeze({
   MOVE: 'move',
+  SORT_BY_SCREEN_POSITION: 'sortByScreenPosition',
   REMOVE: 'remove',
   CLEAR: 'clear',
 });

@@ -32,6 +32,9 @@
   "clearAll": {
     "message": "Clear all"
   },
+  "sortByScreenPosition": {
+    "message": "Sort by on-screen position"
+  },
   "saveAsPdf": {
     "message": "Save as PDF"
   },

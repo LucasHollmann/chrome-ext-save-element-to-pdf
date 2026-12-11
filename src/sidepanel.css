@@ -157,6 +157,14 @@ body {
   padding: 0 14px 8px;
 }
 
+.pages-heading #sort-screen-button {
+  margin-left: auto;
+}
+
+.pages-heading #clear-button {
+  margin-left: 0;
+}
+
 .page-count {
   padding: 1px 7px;
   border-radius: 99px;

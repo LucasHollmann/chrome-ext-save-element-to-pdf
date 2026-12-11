@@ -416,7 +416,7 @@ function installPicker() {
    * @param {Element} element
    * @returns {import('./shared/storage.js').CapturedPage | null}
    */
-  function pageFrom(element) {
+  function pageFrom(element, documentTop = element.getBoundingClientRect().top + window.scrollY) {
     const html = captureElement(element);
     if (!html) return null;
 
@@ -429,6 +429,7 @@ function installPicker() {
       html,
       width: Math.max(1, Math.round(rect.width)),
       height: Math.max(1, Math.round(Math.max(rect.height, element.scrollHeight))),
+      documentTop,
       ...(imageUrl ? { imageUrl } : {}),
       ...(anchorSelector ? { anchorSelector } : {}),
     };
@@ -455,6 +456,30 @@ function installPicker() {
     // Dá tempo da rolagem suave se assentar antes de medir a posição final.
     setTimeout(() => flashAnchor(element), 400);
     return true;
+  }
+
+  /**
+   * @param {unknown} rawPages
+   * @returns {{ id: string, documentTop: number }[]}
+   */
+  function getElementPositions(rawPages) {
+    if (!Array.isArray(rawPages)) return [];
+
+    return rawPages.flatMap((page) => {
+      if (typeof page?.id !== 'string' || typeof page.selector !== 'string') return [];
+
+      let element;
+      try {
+        element = document.querySelector(page.selector);
+      } catch {
+        return [];
+      }
+      if (!element) return [];
+
+      const rect = element.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return [];
+      return [{ id: page.id, documentTop: rect.top + window.scrollY }];
+    });
   }
 
   /**
@@ -571,14 +596,19 @@ function installPicker() {
 
         for (const element of pending) {
           captured.add(element);
+          const documentTop = element.getBoundingClientRect().top + window.scrollY;
           element.scrollIntoView({ behavior: 'smooth', block: 'center' });
           await nextPaint();
           if (delayMs > 0) await wait(delayMs);
 
-          const page = pageFrom(element);
+          const page = pageFrom(element, documentTop);
           if (!page) continue;
 
-          await chrome.runtime.sendMessage({ type: MESSAGE.PAGE_CAPTURED, page });
+          await chrome.runtime.sendMessage({
+            type: MESSAGE.PAGE_CAPTURED,
+            page,
+            sortByScreenPosition: true,
+          });
           addedCount += 1;
           progress.setText(t('pickerBatchProgress', [addedCount]));
         }
@@ -750,6 +780,11 @@ function installPicker() {
 
     if (message?.type === MESSAGE.SCROLL_TO_SELECTOR) {
       sendResponse({ ok: true, found: scrollToSelector(message.selector) });
+      return false;
+    }
+
+    if (message?.type === MESSAGE.GET_ELEMENT_POSITIONS) {
+      sendResponse({ ok: true, positions: getElementPositions(message.pages) });
       return false;
     }
 

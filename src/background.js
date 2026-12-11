@@ -9,6 +9,7 @@ import { MESSAGE, MUTATION, isValidId } from './shared/messages.js';
 import { PDFDocument } from 'pdf-lib';
 import { t } from './shared/i18n.js';
 import { buildPrintStyle } from './shared/print-sheets.js';
+import { sortPagesByScreenPosition } from './shared/page-order.js';
 import { isUnsafeUrl } from './shared/sanitize.js';
 import {
   normalizeBatchCaptureDelayMs,
@@ -79,7 +80,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       work = scrollToElement(message.tabId, message.id);
       break;
     case MESSAGE.PAGE_CAPTURED:
-      work = addCapturedPages([message.page], sender).then((record) => ({ record }));
+      work = addCapturedPages([message.page], sender, message.sortByScreenPosition === true).then(
+        (record) => ({ record }),
+      );
       break;
     default:
       return false;
@@ -434,7 +437,7 @@ async function pdfFilename(tabId) {
  * @param {chrome.runtime.MessageSender} sender
  * @returns {Promise<import('./shared/storage.js').TabPages>}
  */
-async function addCapturedPages(pages, sender) {
+async function addCapturedPages(pages, sender, sortAutomatically = false) {
   const tabId = requireTabId(sender?.tab?.id);
   const entrada = Array.isArray(pages) ? pages : [];
   const validas = entrada
@@ -445,6 +448,7 @@ async function addCapturedPages(pages, sender) {
       html: page.html,
       width: Math.max(1, Math.round(Number(page.width) || 1)),
       height: Math.max(1, Math.round(Number(page.height) || 1)),
+      ...(Number.isFinite(page.documentTop) ? { documentTop: page.documentTop } : {}),
       ...(typeof page.imageUrl === 'string' && !isUnsafeUrl(page.imageUrl)
         ? { imageUrl: page.imageUrl }
         : {}),
@@ -456,7 +460,13 @@ async function addCapturedPages(pages, sender) {
   if (validas.length === 0) throw new Error(t('errEmptyCapture'));
 
   const current = await readTabPages(tabId);
-  const record = await updateTabPages(tabId, { pages: [...current.pages, ...validas] });
+  let nextPages = [...current.pages, ...validas];
+  if (sortAutomatically) {
+    nextPages = sortPagesByScreenPosition(
+      await resolveMissingPagePositions(tabId, nextPages),
+    );
+  }
+  const record = await updateTabPages(tabId, { pages: nextPages });
 
   notifyPanel(tabId, record);
   return record;
@@ -511,6 +521,11 @@ async function mutatePages(message) {
       changes = { pages };
       break;
     }
+    case MUTATION.SORT_BY_SCREEN_POSITION: {
+      const pages = await resolveMissingPagePositions(tabId, current.pages);
+      changes = { pages: sortPagesByScreenPosition(pages) };
+      break;
+    }
     case MUTATION.REMOVE: {
       if (!isValidId(message.id)) throw new Error(t('errBadRequest'));
       changes = { pages: current.pages.filter((page) => page.id !== message.id) };
@@ -529,6 +544,36 @@ async function mutatePages(message) {
   const record = await updateTabPages(tabId, changes);
   notifyPanel(tabId, record);
   return record;
+}
+
+/**
+ * Recupera as posições que não foram salvas em páginas existentes por versões
+ * anteriores e preserva as coordenadas originais das capturas novas.
+ *
+ * @param {number} tabId
+ * @param {import('./shared/storage.js').CapturedPage[]} pages
+ * @returns {Promise<import('./shared/storage.js').CapturedPage[]>}
+ */
+async function resolveMissingPagePositions(tabId, pages) {
+  const missing = pages.filter(
+    (page) => !Number.isFinite(page.documentTop) && page.anchorSelector,
+  );
+  if (missing.length === 0) return pages;
+
+  const contentTabId = await ensureContentScript(tabId);
+  const response = await sendToTab(contentTabId, {
+    type: MESSAGE.GET_ELEMENT_POSITIONS,
+    pages: missing.map(({ id, anchorSelector }) => ({ id, selector: anchorSelector })),
+  });
+  const positions = new Map(
+    response.positions
+      .filter((entry) => isValidId(entry.id) && Number.isFinite(entry.documentTop))
+      .map((entry) => [entry.id, entry.documentTop]),
+  );
+
+  return pages.map((page) =>
+    positions.has(page.id) ? { ...page, documentTop: positions.get(page.id) } : page,
+  );
 }
 
 /**

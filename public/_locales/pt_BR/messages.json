@@ -32,6 +32,9 @@
   "clearAll": {
     "message": "Limpar tudo"
   },
+  "sortByScreenPosition": {
+    "message": "Ordenar pela posição na tela"
+  },
   "saveAsPdf": {
     "message": "Salvar como PDF"
   },

@@ -39,6 +39,9 @@ const dom = {
   selectorButton: /** @type {HTMLButtonElement} */ (document.getElementById('selector-button')),
   batchDelayInput: /** @type {HTMLInputElement} */ (document.getElementById('batch-delay-input')),
   printButton: /** @type {HTMLButtonElement} */ (document.getElementById('print-button')),
+  sortScreenButton: /** @type {HTMLButtonElement} */ (
+    document.getElementById('sort-screen-button')
+  ),
   clearButton: /** @type {HTMLButtonElement} */ (document.getElementById('clear-button')),
   pagesList: /** @type {HTMLOListElement} */ (document.getElementById('pages-list')),
   pagesEmpty: /** @type {HTMLElement} */ (document.getElementById('pages-empty')),
@@ -270,6 +273,7 @@ function render() {
   dom.autoSearchDelayInput.disabled = !dom.autoSearchSelectorCheckbox.checked;
   dom.pageCount.textContent = String(record.pages.length);
   dom.pagesEmpty.hidden = record.pages.length > 0;
+  dom.sortScreenButton.hidden = record.pages.length === 0;
   dom.clearButton.hidden = record.pages.length === 0;
   dom.printButton.disabled = record.pages.length === 0;
 
@@ -581,6 +585,9 @@ dom.selectorInput.addEventListener('keydown', (event) => {
   }
 });
 dom.clearButton.addEventListener('click', () => void mutate(MUTATION.CLEAR));
+dom.sortScreenButton.addEventListener('click', () =>
+  void mutate(MUTATION.SORT_BY_SCREEN_POSITION),
+);
 
 chrome.runtime.onMessage.addListener((message) => {
   if (message?.type === MESSAGE.PAGES_UPDATED && message.tabId === tabId) {

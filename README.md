@@ -16,8 +16,8 @@ impressão do Chrome.
    páginas seguidas é o caso comum. **Esc** encerra.
 3. A captura embute os estilos computados no HTML, para o elemento sobreviver fora da página, e é
    guardada no IndexedDB da extensão, por aba.
-4. O painel mostra as páginas em miniatura e permite reordenar (arrastando ou pelas setas) e
-   remover.
+4. O painel mostra as páginas em miniatura e permite reordenar (arrastando, pelas setas ou pela
+   posição vertical original na tela) e remover.
 5. **Salvar como PDF** injeta o CSS de impressão com `scripting.insertCSS`, monta as folhas na
    página e abre a janela de impressão. Cada página sai com as dimensões do seu elemento, via uma
    regra `@page` nomeada — por isso não há seletor de retrato/paisagem: a proporção de cada página já
