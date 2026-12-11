@@ -21,6 +21,8 @@ export const MESSAGE = Object.freeze({
   MUTATE_PAGES: 'MUTATE_PAGES',
   /** Painel → service worker: role até o elemento de origem de uma página. */
   SCROLL_TO_ELEMENT: 'SCROLL_TO_ELEMENT',
+  /** Painel → service worker: clique no elemento que casa com o seletor, depois de salvar. */
+  CLICK_SELECTOR: 'CLICK_SELECTOR',
 
   /** Service worker → content script: ative o seletor. */
   START_SELECTION: 'START_SELECTION',
@@ -32,6 +34,8 @@ export const MESSAGE = Object.freeze({
   SCROLL_TO_SELECTOR: 'SCROLL_TO_SELECTOR',
   /** Service worker → content script: leia a posição de elementos já salvos. */
   GET_ELEMENT_POSITIONS: 'GET_ELEMENT_POSITIONS',
+  /** Service worker → content script: clique no elemento indicado pelo seletor. */
+  CLICK_ELEMENT: 'CLICK_ELEMENT',
   /** Service worker → content script: traga os bytes de uma imagem da página. */
   FETCH_IMAGE: 'FETCH_IMAGE',
   /** Service worker → content script: monte as folhas na página. */

@@ -483,6 +483,29 @@ function installPicker() {
   }
 
   /**
+   * Clica no primeiro elemento que casa com o seletor — por exemplo, o botão de
+   * "próxima página" de um site paginado, depois de o PDF ser salvo.
+   *
+   * @param {unknown} rawSelector
+   * @returns {boolean} se o elemento foi encontrado
+   */
+  function clickSelector(rawSelector) {
+    if (typeof rawSelector !== 'string' || !rawSelector) return false;
+
+    let element;
+    try {
+      element = document.querySelector(rawSelector);
+    } catch {
+      return false;
+    }
+    if (!element) return false;
+
+    if (typeof element.click === 'function') element.click();
+    else element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    return true;
+  }
+
+  /**
    * @param {Element} element
    */
   function flashAnchor(element) {
@@ -785,6 +808,11 @@ function installPicker() {
 
     if (message?.type === MESSAGE.GET_ELEMENT_POSITIONS) {
       sendResponse({ ok: true, positions: getElementPositions(message.pages) });
+      return false;
+    }
+
+    if (message?.type === MESSAGE.CLICK_ELEMENT) {
+      sendResponse({ ok: true, found: clickSelector(message.selector) });
       return false;
     }
 

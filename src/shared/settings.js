@@ -40,6 +40,10 @@ const BATCH_CAPTURE_DELAY_KEY = 'batchCaptureDelayMs';
 export const DEFAULT_BATCH_CAPTURE_DELAY_MS = 300;
 export const MAX_BATCH_CAPTURE_DELAY_MS = 10000;
 
+const AUTO_SAVE_AFTER_BATCH_KEY = 'autoSaveAfterBatch';
+const CLICK_AFTER_SAVE_ENABLED_KEY = 'clickAfterSaveEnabled';
+const CLICK_AFTER_SAVE_SELECTOR_KEY = 'clickAfterSaveSelector';
+
 /**
  * @param {unknown} delay
  * @returns {number}
@@ -151,6 +155,63 @@ export async function writeAutoSearchDelayMs(delayMs) {
  */
 export async function writeLastSearchSelector(selector) {
   await chrome.storage.local.set({ [LAST_SEARCH_SELECTOR_KEY]: selector.trim() });
+}
+
+/**
+ * @returns {Promise<boolean>}
+ */
+export async function readAutoSaveAfterBatch() {
+  try {
+    const stored = await chrome.storage.local.get(AUTO_SAVE_AFTER_BATCH_KEY);
+    return stored?.[AUTO_SAVE_AFTER_BATCH_KEY] === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * @param {boolean} enabled
+ * @returns {Promise<void>}
+ */
+export async function writeAutoSaveAfterBatch(enabled) {
+  await chrome.storage.local.set({ [AUTO_SAVE_AFTER_BATCH_KEY]: enabled === true });
+}
+
+/**
+ * @returns {Promise<{ enabled: boolean, selector: string }>}
+ */
+export async function readClickAfterSave() {
+  try {
+    const stored = await chrome.storage.local.get([
+      CLICK_AFTER_SAVE_ENABLED_KEY,
+      CLICK_AFTER_SAVE_SELECTOR_KEY,
+    ]);
+    return {
+      enabled: stored?.[CLICK_AFTER_SAVE_ENABLED_KEY] === true,
+      selector:
+        typeof stored?.[CLICK_AFTER_SAVE_SELECTOR_KEY] === 'string'
+          ? stored[CLICK_AFTER_SAVE_SELECTOR_KEY].trim()
+          : '',
+    };
+  } catch {
+    return { enabled: false, selector: '' };
+  }
+}
+
+/**
+ * @param {boolean} enabled
+ * @returns {Promise<void>}
+ */
+export async function writeClickAfterSaveEnabled(enabled) {
+  await chrome.storage.local.set({ [CLICK_AFTER_SAVE_ENABLED_KEY]: enabled === true });
+}
+
+/**
+ * @param {string} selector
+ * @returns {Promise<void>}
+ */
+export async function writeClickAfterSaveSelector(selector) {
+  await chrome.storage.local.set({ [CLICK_AFTER_SAVE_SELECTOR_KEY]: selector.trim() });
 }
 
 /**

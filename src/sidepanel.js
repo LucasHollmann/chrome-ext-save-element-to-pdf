@@ -9,6 +9,7 @@ import './sidepanel.css';
 import { MESSAGE, MUTATION } from './shared/messages.js';
 import { localizeDocument, t } from './shared/i18n.js';
 import {
+  availablePdfFilename,
   deleteAutoSaveDirectory,
   deletePdfOutput,
   readAutoSaveDirectory,
@@ -17,14 +18,19 @@ import {
 } from './shared/storage.js';
 import {
   readImagePreset,
+  readAutoSaveAfterBatch,
   readAutoSearchSelector,
   readBatchCaptureDelayMs,
+  readClickAfterSave,
   readKeepPagesOnNavigation,
   MAX_AUTO_SEARCH_DELAY_MS,
   MAX_BATCH_CAPTURE_DELAY_MS,
+  writeAutoSaveAfterBatch,
   writeAutoSearchSelectorEnabled,
   writeAutoSearchDelayMs,
   writeBatchCaptureDelayMs,
+  writeClickAfterSaveEnabled,
+  writeClickAfterSaveSelector,
   writeLastSearchSelector,
   writeImagePreset,
   writeKeepPagesOnNavigation,
@@ -56,6 +62,15 @@ const dom = {
   ),
   autoSearchDelayInput: /** @type {HTMLInputElement} */ (
     document.getElementById('auto-search-delay')
+  ),
+  autoSaveAfterBatchCheckbox: /** @type {HTMLInputElement} */ (
+    document.getElementById('auto-save-after-batch-checkbox')
+  ),
+  clickAfterSaveCheckbox: /** @type {HTMLInputElement} */ (
+    document.getElementById('click-after-save-checkbox')
+  ),
+  clickAfterSaveInput: /** @type {HTMLInputElement} */ (
+    document.getElementById('click-after-save-input')
   ),
   chooseFolderButton: /** @type {HTMLButtonElement} */ (
     document.getElementById('choose-folder-button')
@@ -222,27 +237,6 @@ async function updateAutoSaveFolderName() {
 }
 
 /**
- * Gera um nome que não substitui um PDF já existente na pasta selecionada.
- *
- * @param {FileSystemDirectoryHandle} directory
- * @param {string} filename
- * @returns {Promise<string>}
- */
-async function availablePdfFilename(directory, filename) {
-  const base = filename.replace(/\.pdf$/i, '') || 'documento';
-  for (let suffix = 0; suffix < 10000; suffix += 1) {
-    const candidate = `${base}${suffix ? ` (${suffix})` : ''}.pdf`;
-    try {
-      await directory.getFileHandle(candidate);
-    } catch (error) {
-      if (error.name === 'NotFoundError') return candidate;
-      throw error;
-    }
-  }
-  throw new Error(t('errAutoSaveNameExhausted'));
-}
-
-/**
  * @param {string} action
  * @param {object} [extra]
  */
@@ -271,6 +265,7 @@ function render() {
   pruneThumbnailCache();
 
   dom.autoSearchDelayInput.disabled = !dom.autoSearchSelectorCheckbox.checked;
+  dom.clickAfterSaveInput.disabled = !dom.clickAfterSaveCheckbox.checked;
   dom.pageCount.textContent = String(record.pages.length);
   dom.pagesEmpty.hidden = record.pages.length > 0;
   dom.sortScreenButton.hidden = record.pages.length === 0;
@@ -426,6 +421,10 @@ async function addBySelector() {
     const count = Number(response.count) || 0;
     showStatus(count === 1 ? t('batchAddedOne') : t('batchAdded', [count]));
     dom.selectorInput.value = '';
+
+    if (count > 0 && (await readAutoSaveAfterBatch())) {
+      await savePdf();
+    }
   } catch (error) {
     showStatus(error.message, true);
   } finally {
@@ -503,13 +502,22 @@ async function savePdf() {
       await chrome.downloads.download({
         url: objectUrl,
         filename: output.filename || suggestedFilename(),
-        saveAs: true,
+        saveAs: false,
       });
     }
 
     await deletePdfOutput(tabId).catch(() => undefined);
     picking = false;
     showStatus(t(canWriteDirectory ? 'savedToFolder' : 'saved'));
+
+    const clickAfterSave = await readClickAfterSave();
+    if (clickAfterSave.enabled && clickAfterSave.selector) {
+      await send({
+        type: MESSAGE.CLICK_SELECTOR,
+        tabId,
+        selector: clickAfterSave.selector,
+      }).catch(() => undefined);
+    }
   } catch (error) {
     showStatus(error.message, true);
   } finally {
@@ -554,6 +562,22 @@ dom.autoSearchDelayInput.addEventListener('change', () => {
     return;
   }
   void writeAutoSearchDelayMs(delayMs).catch((error) => {
+    showStatus(error.message, true);
+  });
+});
+dom.autoSaveAfterBatchCheckbox.addEventListener('change', () => {
+  void writeAutoSaveAfterBatch(dom.autoSaveAfterBatchCheckbox.checked).catch((error) => {
+    showStatus(error.message, true);
+  });
+});
+dom.clickAfterSaveCheckbox.addEventListener('change', () => {
+  dom.clickAfterSaveInput.disabled = !dom.clickAfterSaveCheckbox.checked;
+  void writeClickAfterSaveEnabled(dom.clickAfterSaveCheckbox.checked).catch((error) => {
+    showStatus(error.message, true);
+  });
+});
+dom.clickAfterSaveInput.addEventListener('change', () => {
+  void writeClickAfterSaveSelector(dom.clickAfterSaveInput.value).catch((error) => {
     showStatus(error.message, true);
   });
 });
@@ -633,6 +657,14 @@ void readAutoSearchSelector().then(({ enabled, delayMs }) => {
 });
 void readBatchCaptureDelayMs().then((delayMs) => {
   dom.batchDelayInput.value = String(delayMs);
+});
+void readAutoSaveAfterBatch().then((enabled) => {
+  dom.autoSaveAfterBatchCheckbox.checked = enabled;
+});
+void readClickAfterSave().then(({ enabled, selector }) => {
+  dom.clickAfterSaveCheckbox.checked = enabled;
+  dom.clickAfterSaveInput.value = selector;
+  render();
 });
 void updateAutoSaveFolderName().catch((error) => showStatus(error.message, true));
 

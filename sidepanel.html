@@ -46,27 +46,109 @@
           Cada elemento vira uma página, na ordem em que aparece na tela. A tela rola até cada
           elemento antes de capturá-lo.
         </p>
-        <div class="delay-field">
-          <label for="batch-delay-input" data-i18n="batchDelayLabel"
-            >Atraso entre capturas (ms)</label
-          >
-          <input id="batch-delay-input" type="number" min="0" max="10000" step="50" value="300" />
+      </div>
+
+      <details class="settings-block" id="settings-details">
+        <summary data-i18n="settingsHeading">Configurações</summary>
+
+        <div class="settings-content">
+          <div class="delay-field">
+            <label for="batch-delay-input" data-i18n="batchDelayLabel"
+              >Atraso entre capturas (ms)</label
+            >
+            <input
+              id="batch-delay-input"
+              type="number"
+              min="0"
+              max="10000"
+              step="50"
+              value="300"
+            />
+          </div>
+
+          <label class="navigation-option">
+            <input id="auto-save-after-batch-checkbox" type="checkbox" />
+            <span data-i18n="autoSaveAfterBatch"
+              >Salvar automaticamente após adicionar em lote por seletor</span
+            >
+          </label>
+
+          <label class="navigation-option">
+            <input id="keep-pages-checkbox" type="checkbox" />
+            <span data-i18n="keepPagesOnNavigation">Manter páginas ao mudar de página</span>
+          </label>
+
+          <label class="navigation-option">
+            <input id="auto-search-selector-checkbox" type="checkbox" />
+            <span data-i18n="autoSearchSelector"
+              >Repetir busca por seletor ao mudar de página</span
+            >
+          </label>
+          <div class="delay-field">
+            <label for="auto-search-delay" data-i18n="autoSearchDelayLabel"
+              >Aguardar antes de repetir (segundos)</label
+            >
+            <input id="auto-search-delay" type="number" min="0" max="20" step="0.1" value="3" />
+          </div>
+
+          <div class="click-after-save-field">
+            <label class="navigation-option">
+              <input id="click-after-save-checkbox" type="checkbox" />
+              <span data-i18n="clickAfterSave">Clicar em um seletor após salvar o PDF</span>
+            </label>
+            <input
+              id="click-after-save-input"
+              type="text"
+              spellcheck="false"
+              autocomplete="off"
+              placeholder=".next-page"
+              data-i18n-attr="placeholder:clickAfterSaveSelectorPlaceholder"
+            />
+            <p class="selector-hint" data-i18n="clickAfterSaveHint">
+              Útil para avançar para a próxima página automaticamente, por exemplo um botão de
+              “próximo”.
+            </p>
+          </div>
+
+          <div class="folder-field">
+            <strong data-i18n="autoSaveFolderLabel">Pasta para salvar automaticamente</strong>
+            <div class="folder-actions">
+              <button
+                id="choose-folder-button"
+                class="secondary-button"
+                type="button"
+                data-i18n="chooseFolder"
+              >
+                Escolher pasta
+              </button>
+              <button
+                id="clear-folder-button"
+                class="link-button"
+                type="button"
+                hidden
+                data-i18n="removeFolder"
+              >
+                Remover
+              </button>
+            </div>
+            <span id="folder-name" class="folder-name" data-i18n="noFolderSelected">
+              Nenhuma pasta escolhida; será perguntado onde salvar.
+            </span>
+          </div>
+
+          <div class="quality-field">
+            <label for="quality-select" data-i18n="qualityLabel">Resolução das imagens</label>
+            <select id="quality-select">
+              <option value="original" data-i18n="qualityOriginal"
+                >Original (sem recompressão)</option
+              >
+              <option value="high" data-i18n="qualityHigh">Alta — 300 dpi</option>
+              <option value="medium" data-i18n="qualityMedium">Média — 150 dpi</option>
+              <option value="screen" data-i18n="qualityScreen">Tela — 96 dpi</option>
+            </select>
+          </div>
         </div>
-      </div>
-      <label class="navigation-option">
-        <input id="keep-pages-checkbox" type="checkbox" />
-        <span data-i18n="keepPagesOnNavigation">Manter páginas ao mudar de página</span>
-      </label>
-      <label class="navigation-option">
-        <input id="auto-search-selector-checkbox" type="checkbox" />
-        <span data-i18n="autoSearchSelector">Repetir busca por seletor ao mudar de página</span>
-      </label>
-      <div class="delay-field">
-        <label for="auto-search-delay" data-i18n="autoSearchDelayLabel"
-          >Aguardar antes de repetir (segundos)</label
-        >
-        <input id="auto-search-delay" type="number" min="0" max="20" step="0.1" value="3" />
-      </div>
+      </details>
     </div>
 
     <p id="status" class="status" role="status" hidden></p>
@@ -98,40 +180,6 @@
       <button id="print-button" class="primary-button" type="button" disabled data-i18n="saveAsPdf">
         Salvar como PDF
       </button>
-      <div class="folder-field">
-        <strong data-i18n="autoSaveFolderLabel">Pasta para salvar automaticamente</strong>
-        <div class="folder-actions">
-          <button
-            id="choose-folder-button"
-            class="secondary-button"
-            type="button"
-            data-i18n="chooseFolder"
-          >
-            Escolher pasta
-          </button>
-          <button
-            id="clear-folder-button"
-            class="link-button"
-            type="button"
-            hidden
-            data-i18n="removeFolder"
-          >
-            Remover
-          </button>
-        </div>
-        <span id="folder-name" class="folder-name" data-i18n="noFolderSelected">
-          Nenhuma pasta escolhida; será perguntado onde salvar.
-        </span>
-      </div>
-      <div class="quality-field">
-        <label for="quality-select" data-i18n="qualityLabel">Resolução das imagens</label>
-        <select id="quality-select">
-          <option value="original" data-i18n="qualityOriginal">Original (sem recompressão)</option>
-          <option value="high" data-i18n="qualityHigh">Alta — 300 dpi</option>
-          <option value="medium" data-i18n="qualityMedium">Média — 150 dpi</option>
-          <option value="screen" data-i18n="qualityScreen">Tela — 96 dpi</option>
-        </select>
-      </div>
 
       <div
         id="progress"
